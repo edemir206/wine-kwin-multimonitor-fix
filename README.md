@@ -11,6 +11,7 @@ with several monitors and fractional scaling. Made to run the Brazilian trading 
 | Maximizing on a secondary monitor sends the window to the primary one | Wine doesn't offset `ptMaxPosition` to the window's monitor | patch 0001 |
 | After dragging, clicks land away from the cursor | KWin drops position requests during a drag, and Wine waits forever for the reply | patches 0002, 0003 |
 | Window sticks to the cursor, or the program freezes after a drag | The program sees mouse moves during the drag and starts another one inside it; XWayland can miss the button release | patch 0004 |
+| Window flashes when minimized from the taskbar | The program plays its own animation before minimizing, and Wine shows the window again meanwhile | patch 0006 |
 | Blurry text on a monitor with a lower scale than the others | Wine enlarges the window and KWin shrinks it back, blending pixels both times | patch 0005, [optional](#sharper-text) |
 
 **Using an AI assistant?** Give it this repository's link and ask it to follow [`AGENTS.md`](AGENTS.md).
@@ -89,7 +90,8 @@ before posting.
 
 ## Known limits
 
-- The patches use practical thresholds: 500 ms for a lost reply, 2 px for rounding, 250 ms for the end of a drag.
+- The patches use practical thresholds: 500 ms for a lost reply, 2 px for rounding, 250 ms for the end of a drag,
+  5 s for a program to minimize.
 - A program that resizes its own window by 1 or 2 px may have that ignored.
 - The libraries only work with exactly Wine 11.0.
 

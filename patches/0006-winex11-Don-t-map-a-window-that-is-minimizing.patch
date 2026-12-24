@@ -1,0 +1,69 @@
+winex11: Don't map a window again while the application is minimizing it.
+
+When the window manager minimizes a window, the application gets SC_MINIMIZE and
+may play an animation before it minimizes the win32 window. Any SetWindowPos in
+between made Wine map the window again, so it flashed on screen. Keep it iconic
+until the application is done, for up to 5 seconds.
+
+---
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -1691,6 +1691,13 @@
+ }
+ 
+ 
++/* the window manager minimized the window, and the application hasn't done it on the win32 side yet */
++static BOOL window_is_minimizing( struct x11drv_win_data *data )
++{
++    if (!data->minimize_time || !data->managed || data->pending_state.wm_state != IconicState) return FALSE;
++    return NtGetTickCount() - data->minimize_time < 5000;
++}
++
+ static UINT window_update_client_state( struct x11drv_win_data *data )
+ {
+     UINT old_style = NtUserGetWindowLongW( data->hwnd, GWL_STYLE ), new_style;
+@@ -1728,7 +1735,9 @@
+     {
+         if ((old_style & WS_MINIMIZEBOX) && !(old_style & WS_DISABLED))
+         {
++            if (window_is_minimizing( data )) return 0; /* already requested */
+             TRACE( "minimizing win %p/%lx\n", data->hwnd, data->whole_window );
++            if (!(data->minimize_time = NtGetTickCount())) data->minimize_time = 1;
+             return SC_MINIMIZE;
+         }
+     }
+@@ -3310,6 +3319,7 @@
+     UINT ex_style = NtUserGetWindowLongW( hwnd, GWL_EXSTYLE ), new_style = NtUserGetWindowLongW( hwnd, GWL_STYLE );
+     struct window_rects old_rects;
+     BOOL is_managed, was_fullscreen, activate = !(swp_flags & SWP_NOACTIVATE), fullscreen = !!(swp_flags & WINE_SWP_FULLSCREEN);
++    UINT wm_state;
+ 
+     if ((is_managed = is_window_managed( hwnd, swp_flags, fullscreen ))) make_owner_managed( hwnd );
+ 
+@@ -3369,7 +3379,15 @@
+ #endif
+     }
+ 
+-    window_set_wm_state( data, get_desired_wm_state( new_style, new_rects ), activate );
++    wm_state = get_desired_wm_state( new_style, new_rects );
++    if (wm_state == NormalState && window_is_minimizing( data ))
++    {
++        /* some applications play an animation before minimizing, don't map the window again meanwhile */
++        TRACE( "win %p/%lx is minimizing, not mapping it\n", hwnd, data->whole_window );
++        wm_state = IconicState;
++    }
++    else data->minimize_time = 0;
++    window_set_wm_state( data, wm_state, activate );
+     if (!data->wm_state_serial && data->pending_state.wm_state != WithdrawnState)
+     {
+         if (swp_flags & (SWP_FRAMECHANGED | SWP_STATECHANGED)) set_wm_hints( data );
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -696,6 +696,7 @@
+     unsigned long net_wm_icon_serial;  /* serial of last pending _NET_WM_ICON request */
+     DWORD         net_wm_state_time;   /* tick count of last _NET_WM_STATE request */
+     DWORD         configure_time;      /* tick count of last configure request */
++    DWORD         minimize_time;       /* tick count of the last minimize request from the window manager, 0 if none */
+ };
+ 
+ extern struct x11drv_win_data *get_win_data( HWND hwnd );

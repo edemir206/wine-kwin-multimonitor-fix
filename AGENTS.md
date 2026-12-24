@@ -80,7 +80,7 @@ Offer to change the user's shortcut only after everything below works, and keep 
    monitor the window is on.
 4. **The user** maximizes the window on each monitor, drags it between monitors, and then moves the mouse over buttons
    without clicking to see if the highlight follows the cursor. If they use floating windows, such as Times & Trades,
-   they drag one too.
+   they drag one too. They also minimize and restore it from the taskbar: it should disappear once, without a flash.
 
 ## 6. If it still fails
 

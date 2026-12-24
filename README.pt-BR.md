@@ -11,6 +11,7 @@ Plasma Wayland com vários monitores e escala fracionada. Feito para rodar o **P
 | Maximizar num monitor secundário manda a janela para o principal | O Wine não soma a origem do monitor a `ptMaxPosition` | patch 0001 |
 | Depois de arrastar, os cliques caem longe do cursor | O KWin descarta pedidos de posição durante o arrasto, e o Wine espera a resposta para sempre | patches 0002 e 0003 |
 | A janela gruda no cursor, ou o programa congela após arrastar | O programa vê os movimentos do mouse durante o arrasto e inicia outro dentro dele; o XWayland pode não perceber que o botão foi solto | patch 0004 |
+| A janela pisca ao minimizar pela barra de tarefas | O programa faz uma animação própria antes de minimizar, e o Wine mostra a janela de novo nesse intervalo | patch 0006 |
 | Letras borradas num monitor de escala menor que a dos outros | O Wine amplia a janela e o KWin a reduz de volta, misturando pixels nas duas vezes | patch 0005, [opcional](#letras-mais-nítidas) |
 
 **Vai pedir ajuda a uma IA?** Passe o link deste repositório e peça que ela siga o [`AGENTS.md`](AGENTS.md). Por exemplo:
@@ -67,7 +68,8 @@ arrastado sem desalinhar o mouse. Podem ajudar se, no seu Linux:
 - o Times & Trades ou a janela inteira pisca sem parar com o Profit maximizado;
 - o Profit só funciona direito preso num monitor;
 - depois de arrastar, o mouse está num lugar e o clique acontece em outro;
-- a janela gruda no cursor ou o Profit congela depois de arrastar.
+- a janela gruda no cursor ou o Profit congela depois de arrastar;
+- o Profit pisca ao ser minimizado pela barra de tarefas.
 
 Se o seu caso for outro, ou se não resolver, abra uma issue contando a distribuição, a versão do Plasma e do Profit, os
 monitores e a escala de cada um. Não envie capturas com dados da sua conta. Com o Profit já instalado no prefixo, troque `USUARIO` pelo seu usuário:
