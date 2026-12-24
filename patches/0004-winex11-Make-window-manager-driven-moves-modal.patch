@@ -1,0 +1,126 @@
+winex11: Make window manager driven moves modal.
+
+The win32 move loop hides WM_MOUSEMOVE from the application, but this one dispatched
+it, and applications that start a move from WM_MOUSEMOVE nested another one. Also
+don't start a move once the button is released, as the window sticks to the cursor,
+and end it when pointer events are received again, as XWayland may miss the release.
+
+---
+--- a/dlls/winex11.drv/mouse.c
++++ b/dlls/winex11.drv/mouse.c
+@@ -483,6 +483,9 @@
+ }
+ 
+ 
++/* win32 time of the last pointer event received from the X server */
++static DWORD last_pointer_time;
++
+ /***********************************************************************
+  *		map_event_coords
+  *
+@@ -1448,6 +1451,8 @@
+  */
+ void move_resize_window( HWND hwnd, int dir, POINT pos )
+ {
++    static __thread BOOL in_move_resize;
++    DWORD start;
+     Display *display = thread_display();
+     int button = 0;
+     XEvent xev;
+@@ -1455,6 +1460,11 @@
+     unsigned int xstate;
+ 
+     if (!(win = X11DRV_get_whole_window( hwnd ))) return;
++    if (in_move_resize)
++    {
++        TRACE( "hwnd %p/%lx already moving, ignoring\n", hwnd, win );
++        return;
++    }
+     pos = virtual_screen_to_root( pos.x, pos.y );
+ 
+     if (NtUserGetKeyState( VK_LBUTTON ) & 0x8000) button = 1;
+@@ -1463,6 +1473,19 @@
+ 
+     TRACE( "hwnd %p/%lx, pos %s, dir %d, button %d\n", hwnd, win, wine_dbgstr_point(&pos), dir, button );
+ 
++    if (dir <= 8) /* not one of the _NET_WM_MOVERESIZE_*_KEYBOARD directions */
++    {
++        int x, y, rootX, rootY;
++
++        /* if the button is already released the window would stick to the cursor */
++        if (!button || !XQueryPointer( display, root_window, &root, &child, &rootX, &rootY, &x, &y, &xstate ) ||
++            !(xstate & (Button1Mask << (button - 1))))
++        {
++            TRACE( "hwnd %p/%lx button %d already released, ignoring\n", hwnd, win, button );
++            return;
++        }
++    }
++
+     xev.xclient.type = ClientMessage;
+     xev.xclient.window = win;
+     xev.xclient.message_type = x11drv_atom(_NET_WM_MOVERESIZE);
+@@ -1485,6 +1508,8 @@
+     /* (some apps don't like it if we return before the size/move is done) */
+ 
+     if (!button) return;
++    in_move_resize = TRUE;
++    start = NtGetTickCount();
+     send_message( hwnd, WM_ENTERSIZEMOVE, 0, 0 );
+ 
+     for (;;)
+@@ -1495,6 +1520,14 @@
+ 
+         if (!XQueryPointer( display, root_window, &root, &child, &rootX, &rootY, &x, &y, &xstate )) break;
+ 
++        /* XWayland may not see the release. The compositor keeps the pointer events for itself during the
++         * move, so receiving them again also means that it's done. */
++        if ((int)(last_pointer_time - start) > 250)
++        {
++            TRACE( "hwnd %p/%lx receiving pointer events again, xstate %#x\n", hwnd, win, xstate );
++            xstate &= ~(Button1Mask << (button - 1));
++        }
++
+         if (!(xstate & (Button1Mask << (button - 1))))
+         {
+             /* fake a button release event */
+@@ -1511,6 +1544,8 @@
+ 
+         while (NtUserPeekMessage( &msg, 0, 0, 0, PM_REMOVE ))
+         {
++            /* like the win32 loop, don't let the app see mouse moves, it may try to start moving again */
++            if (msg.message == WM_MOUSEMOVE || msg.message == WM_NCMOUSEMOVE) continue;
+             if (!NtUserCallMsgFilter( &msg, MSGF_SIZE ))
+             {
+                 NtUserTranslateMessage( &msg, 0 );
+@@ -1523,6 +1558,7 @@
+     }
+ 
+     TRACE( "hwnd %p/%lx done\n", hwnd, win );
++    in_move_resize = FALSE;
+     send_message( hwnd, WM_EXITSIZEMOVE, 0, 0 );
+ }
+ 
+@@ -1538,6 +1574,7 @@
+     INPUT input;
+ 
+     if (buttonNum >= NB_BUTTONS) return FALSE;
++    last_pointer_time = EVENT_x11_time_to_win32_time( event->time );
+     window_check_lost_requests( hwnd );
+ 
+     TRACE( "hwnd %p/%lx button %u pos %d,%d\n", hwnd, event->window, buttonNum, event->x, event->y );
+@@ -1605,6 +1642,7 @@
+     input.mi.time        = EVENT_x11_time_to_win32_time( event->time );
+     input.mi.dwExtraInfo = 0;
+ 
++    last_pointer_time = EVENT_x11_time_to_win32_time( event->time );
+     window_check_lost_requests( hwnd );
+ 
+     if (!hwnd && is_old_motion_event( event->serial ))
+@@ -1631,6 +1669,7 @@
+     x11drv_thread_data()->keymapnotify_hwnd = hwnd;
+ 
+     if (hwnd == x11drv_thread_data()->grab_hwnd) return FALSE;
++    last_pointer_time = EVENT_x11_time_to_win32_time( event->time );
+     window_check_lost_requests( hwnd );
+ 
+     /* simulate a mouse motion event */

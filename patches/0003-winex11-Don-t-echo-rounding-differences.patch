@@ -1,0 +1,50 @@
+winex11: Don't echo DPI rounding differences back to the window manager.
+
+With DPI scaling, the win32 rect converted back to X11 coordinates can be off by a
+pixel or two. Wine then requested that rect for every step of an interactive move.
+
+---
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -1398,6 +1398,16 @@
+     }
+ }
+ 
++/* with fractional XWayland scaling, the window size changes by a pixel or two depending on its position */
++static BOOL is_size_rounding( struct x11drv_win_data *data, const RECT *old_rect, const RECT *new_rect )
++{
++    int old_cx = old_rect->right - old_rect->left, old_cy = old_rect->bottom - old_rect->top;
++    int new_cx = new_rect->right - new_rect->left, new_cy = new_rect->bottom - new_rect->top;
++
++    if (!data->managed || data->embedded || old_cx < 200 || old_cy < 200) return FALSE;
++    return abs( new_cx - old_cx ) <= 2 && abs( new_cy - old_cy ) <= 2;
++}
++
+ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL above )
+ {
+     UINT style = NtUserGetWindowLongW( data->hwnd, GWL_STYLE ), mask = 0;
+@@ -1412,6 +1422,16 @@
+         new_rect->right = new_rect->left + old_rect->right - old_rect->left;
+         new_rect->bottom = new_rect->top + old_rect->bottom - old_rect->top;
+     }
++    else if (is_size_rounding( data, old_rect, new_rect ))
++    {
++        /* keep the size the window manager rounded to, don't fight over it */
++        new_rect->right = new_rect->left + old_rect->right - old_rect->left;
++        new_rect->bottom = new_rect->top + old_rect->bottom - old_rect->top;
++    }
++    /* the win32 position is rounded with DPI scaling, don't echo it back to the window manager: it's one request
++     * for every step of an interactive move, and KWin drops them */
++    if (is_size_rounding( data, old_rect, new_rect ) && abs( new_rect->left - old_rect->left ) <= 2 &&
++        abs( new_rect->top - old_rect->top ) <= 2) *new_rect = *old_rect;
+     /* only the size is allowed to change for the desktop window or systray docked windows */
+     if (data->whole_window == root_window || data->embedded)
+     {
+@@ -1768,6 +1788,7 @@
+     else OffsetRect( &rect, old_rect.left - new_rect.left, old_rect.top - new_rect.top );
+     if (rect.right == old_rect.right && rect.bottom == old_rect.bottom) flags |= SWP_NOSIZE;
+     else if (IsRectEmpty( &rect )) flags |= SWP_NOSIZE;
++    else if (!(data->current_state.net_wm_state & fullscreen_mask) && is_size_rounding( data, &old_rect, &rect )) flags |= SWP_NOSIZE;
+ 
+     /* don't sync win32 position for offscreen windows */
+     if ((data->is_offscreen = !is_window_rect_mapped( &new_rect ))) flags |= SWP_NOMOVE;
