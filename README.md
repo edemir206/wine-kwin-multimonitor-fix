@@ -12,6 +12,8 @@ with several monitors and fractional scaling. Made to run the Brazilian trading 
 | After dragging, clicks land away from the cursor | KWin drops position requests during a drag, and Wine waits forever for the reply | patches 0002, 0003 |
 | Window sticks to the cursor, or the program freezes after a drag | The program sees mouse moves during the drag and starts another one inside it; XWayland can miss the button release | patch 0004 |
 
+**Using an AI assistant?** Give it this repository's link and ask it to follow [`AGENTS.md`](AGENTS.md).
+
 ## Status
 
 Experimental. It works on **one machine**: Ubuntu 26.04, Plasma 6.6.7, three monitors at scales 1 and 1.75, with

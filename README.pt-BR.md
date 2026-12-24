@@ -12,6 +12,11 @@ Plasma Wayland com vários monitores e escala fracionada. Feito para rodar o **P
 | Depois de arrastar, os cliques caem longe do cursor | O KWin descarta pedidos de posição durante o arrasto, e o Wine espera a resposta para sempre | patches 0002 e 0003 |
 | A janela gruda no cursor, ou o programa congela após arrastar | O programa vê os movimentos do mouse durante o arrasto e inicia outro dentro dele; o XWayland pode não perceber que o botão foi solto | patch 0004 |
 
+**Vai pedir ajuda a uma IA?** Passe o link deste repositório e peça que ela siga o [`AGENTS.md`](AGENTS.md). Por exemplo:
+
+> Meu Profit pisca no Linux. Leia https://github.com/edemir206/wine-kwin-multimonitor-fix, siga o AGENTS.md e me ajude a
+> resolver.
+
 ## Situação
 
 Experimental. Funciona em **uma máquina**: Ubuntu 26.04, Plasma 6.6.7, três monitores em escalas 1 e 1,75, com o
