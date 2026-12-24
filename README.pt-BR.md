@@ -11,6 +11,7 @@ Plasma Wayland com vários monitores e escala fracionada. Feito para rodar o **P
 | Maximizar num monitor secundário manda a janela para o principal | O Wine não soma a origem do monitor a `ptMaxPosition` | patch 0001 |
 | Depois de arrastar, os cliques caem longe do cursor | O KWin descarta pedidos de posição durante o arrasto, e o Wine espera a resposta para sempre | patches 0002 e 0003 |
 | A janela gruda no cursor, ou o programa congela após arrastar | O programa vê os movimentos do mouse durante o arrasto e inicia outro dentro dele; o XWayland pode não perceber que o botão foi solto | patch 0004 |
+| Letras borradas num monitor de escala menor que a dos outros | O Wine amplia a janela e o KWin a reduz de volta, misturando pixels nas duas vezes | patch 0005, [opcional](#letras-mais-nítidas) |
 
 **Vai pedir ajuda a uma IA?** Passe o link deste repositório e peça que ela siga o [`AGENTS.md`](AGENTS.md). Por exemplo:
 
@@ -46,6 +47,18 @@ janelas abrindo no lugar errado, veja o [README em inglês](README.md).
 
 Para remover: `./uninstall.sh`
 
+## Letras mais nítidas
+
+Se as letras parecem borradas ou suaves demais num monitor de escala menor que a maior, use `WINE_SCALE_FILTER=nearest`:
+
+    WINE_SCALE_FILTER=nearest WINEPREFIX=~/meu-prefixo wine-kwin 'C:\caminho\do\programa.exe'
+
+O Wine passa a repetir os pixels em vez de misturar, e a redução do KWin quase recupera a imagem original. Num monitor em
+escala 1, ao lado de outros em 1,75, o contraste de linhas de 1 pixel na tela passou de 48% para 94%.
+
+Vem desligado porque, nos monitores de escala maior, nada reduz a imagem de volta: as letras ficam nítidas, mas com
+traços de espessura irregular. Desligar a suavização de fontes não resolve, porque o borrão vem da ampliação.
+
 ## Profit (Nelogica)
 
 Com estas correções, o Profit funciona com janelas soltas em qualquer monitor: maximiza no monitor certo e pode ser
@@ -62,6 +75,8 @@ monitores e a escala de cada um. Não envie capturas com dados da sua conta. Com
     WINEPREFIX=~/meu-prefixo wine-kwin 'C:\users\USUARIO\AppData\Roaming\Nelogica\Profit\profitchart.exe'
 
 - **Tamanho da interface:** com a maior escala em 1,75, `LogPixels=168` deu o tamanho certo.
+- **Letras borradas:** no monitor em escala 1, `WINE_SCALE_FILTER=nearest` deixou o texto bem mais nítido. Veja
+  [Letras mais nítidas](#letras-mais-nítidas).
 - **Não resolvido:** às vezes o Profit trava na tela inicial, antes do login. Feche e abra de novo.
 - **Use por sua conta e risco.** Teste no simulador antes de operar, e tenha outro meio de acesso à corretora.
 

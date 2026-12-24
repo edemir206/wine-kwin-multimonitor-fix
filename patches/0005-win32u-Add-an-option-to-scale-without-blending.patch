@@ -1,0 +1,41 @@
+win32u: Add an option to scale DPI unaware windows without blending.
+
+Wine enlarges the windows of DPI unaware applications with a blending filter. With
+XWayland at the highest monitor scale, KWin then shrinks them on monitors with a
+lower scale and blends them again, which blurs the text. WINE_SCALE_FILTER=nearest
+repeats pixels instead. The default doesn't change.
+
+---
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -162,6 +162,20 @@
+     if (hrgn) NtGdiDeleteObjectApp( hrgn );
+ }
+ 
++/* WINE_SCALE_FILTER=nearest repeats pixels instead of blending them when scaling windows of DPI unaware
++ * applications. It's sharper when the compositor scales the window back down by the same factor. */
++static BOOL use_nearest_scaling(void)
++{
++    static int nearest = -1;
++
++    if (nearest == -1)
++    {
++        const char *filter = getenv( "WINE_SCALE_FILTER" );
++        nearest = filter && !strcmp( filter, "nearest" );
++    }
++    return nearest;
++}
++
+ static BOOL scaled_surface_flush( struct window_surface *window_surface, const RECT *rect, const RECT *dirty,
+                                   const BITMAPINFO *color_info, const void *color_bits, BOOL shape_changed,
+                                   const BITMAPINFO *shape_info, const void *shape_bits )
+@@ -184,7 +198,8 @@
+     NtGdiSelectBitmap( hdc_dst, surface->target_surface->color_bitmap );
+ 
+     /* FIXME: implement HALFTONE with alpha for layered surfaces */
+-    if (!window_surface->alpha_mask) set_stretch_blt_mode( hdc_dst, STRETCH_HALFTONE );
++    if (!window_surface->alpha_mask)
++        set_stretch_blt_mode( hdc_dst, use_nearest_scaling() ? STRETCH_DELETESCANS : STRETCH_HALFTONE );
+ 
+     NtGdiStretchBlt( hdc_dst, dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top,
+                      hdc_src, src.left, src.top, src.right - src.left, src.bottom - src.top,

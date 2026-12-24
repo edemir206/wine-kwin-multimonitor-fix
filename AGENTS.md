@@ -90,6 +90,7 @@ Offer to change the user's shortcut only after everything below works, and keep 
 | Windows open on the wrong monitor | Close the program, `wineserver -k` for that prefix, start again |
 | Loop after changing monitors, scale or panels | Restart the program with `wine-kwin` |
 | Interface too small or too large | `LogPixels` = 96 × highest scale. Note the old value first |
+| Blurry text on a monitor with a lower scale than the highest one | Start with `WINE_SCALE_FILTER=nearest`. Warn that strokes may look uneven on the highest-scale monitors, and let the user compare |
 | Drag still wrong | Collect a trace as described in the README |
 
 If nothing helps, `./uninstall.sh` removes the patched copy. Restore the old shortcut if it was changed. Help the user open

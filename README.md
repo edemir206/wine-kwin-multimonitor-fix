@@ -11,6 +11,7 @@ with several monitors and fractional scaling. Made to run the Brazilian trading 
 | Maximizing on a secondary monitor sends the window to the primary one | Wine doesn't offset `ptMaxPosition` to the window's monitor | patch 0001 |
 | After dragging, clicks land away from the cursor | KWin drops position requests during a drag, and Wine waits forever for the reply | patches 0002, 0003 |
 | Window sticks to the cursor, or the program freezes after a drag | The program sees mouse moves during the drag and starts another one inside it; XWayland can miss the button release | patch 0004 |
+| Blurry text on a monitor with a lower scale than the others | Wine enlarges the window and KWin shrinks it back, blending pixels both times | patch 0005, [optional](#sharper-text) |
 
 **Using an AI assistant?** Give it this repository's link and ask it to follow [`AGENTS.md`](AGENTS.md).
 
@@ -52,6 +53,19 @@ The container uses Ubuntu 24.04. If your system has an older glibc, set `IMAGE` 
 
       wine-kwin reg add 'HKCU\Control Panel\Desktop' /v LogPixels /t REG_DWORD /d 168 /f
 
+## Sharper text
+
+If text looks blurry on a monitor with a lower scale than your highest one, set `WINE_SCALE_FILTER=nearest`:
+
+    WINE_SCALE_FILTER=nearest WINEPREFIX=~/my-prefix wine-kwin 'C:\path\to\program.exe'
+
+Wine then repeats pixels instead of blending them, and KWin's reduction nearly restores the original image. On a
+scale 1 monitor next to 1.75 ones, the contrast of 1-pixel lines on screen went from 48% to 94%.
+
+It's off by default because on the monitors with the highest scale nothing shrinks the image back: text gets sharp, but
+with strokes of uneven thickness. It only affects programs that Wine enlarges, meaning DPI unaware ones with `LogPixels`
+above 96. Turning off font smoothing doesn't help, since the blur comes from the scaling.
+
 ## Profit (Nelogica)
 
 With Profit already installed in the prefix, and your user name instead of `USER`:
@@ -59,6 +73,7 @@ With Profit already installed in the prefix, and your user name instead of `USER
     WINEPREFIX=~/my-prefix wine-kwin 'C:\users\USER\AppData\Roaming\Nelogica\Profit\profitchart.exe'
 
 - With 1.75 as the highest monitor scale, `LogPixels=168` gave the right interface size.
+- Text is much sharper on the scale 1 monitor with `WINE_SCALE_FILTER=nearest`. See [Sharper text](#sharper-text).
 - Not fixed: Profit sometimes hangs on the splash screen, before login. Close it and open it again.
 - Use at your own risk. Try the simulator before trading, and keep another way to reach your broker.
 
